@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>APEX Grand Prix</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <!-- Affichage en course -->
+  <div id="hud" hidden>
+    <div id="tower"></div>
+
+    <div id="top">
+      <div id="lapbox"><span id="lapLabel">TOUR</span> <b id="lap">1</b><i id="laps">/5</i></div>
+      <div id="mini" aria-hidden="true"><b id="mgear">N</b><b id="mspeed">0</b><span>km/h</span><i id="mdrs">DRS</i><small id="mdmg" hidden></small><em><b id="mers"></b></em></div>
+      <div id="mirror" aria-hidden="true"></div>
+      <div id="msg"></div>
+    </div>
+    <div id="lights"><i></i><i></i><i></i><i></i><i></i></div>
+
+    <div id="timing">
+      <div id="posbox"><span>P</span><b id="pos">1</b><i id="npos">/20</i></div>
+      <div class="row"><span>Tour</span><b id="tcur">0:00.000</b></div>
+      <div class="row"><span>Dernier</span><b id="tlast">—</b></div>
+      <div class="row"><span>Meilleur</span><b id="tbest">—</b></div>
+      <div class="row" id="penrow" hidden><span>Pénalité</span><b id="tpen">+5 s</b></div>
+    </div>
+
+    <div id="left">
+      <canvas id="map" width="400" height="400"></canvas>
+      <div id="tyres">
+        <div class="axle"><i id="w0"></i><i id="w1"></i></div>
+        <div class="axle"><i id="w2"></i><i id="w3"></i></div>
+        <div id="comp"><b id="compL">M</b><span id="wearP">0 %</span><span id="tempP">80 °C</span><small id="nextC"></small></div>
+      </div>
+    </div>
+    <div id="dmg" hidden></div>
+
+    <div id="dash">
+      <div id="leds"></div>
+      <div id="core">
+        <div id="pedals"><i id="pbrake"></i><i id="pthr"></i></div>
+        <div id="gear">N</div>
+        <div id="spd"><b id="speed">0</b><span>km/h</span></div>
+      </div>
+      <div id="ers"><span>ERS</span><i><b id="ersbar"></b></i></div>
+      <div id="badges">
+        <span id="drs">DRS</span><span id="btc">TC</span><span id="babs">ABS</span><span id="bbox">BOX</span><span id="bpit">STANDS</span>
+      </div>
+      <div id="fuel"><span>Carburant</span><b id="fuelv">0 kg</b></div>
+    </div>
+  </div>
+
+  <!-- Commandes tactiles -->
+  <div id="touch" hidden>
+    <div id="tSteer"><div id="tGhost"><span>◀</span><i></i><span>▶</span><small>Posez le pouce et glissez</small></div></div>
+    <div id="tKnob" hidden></div>
+    <div id="tTop">
+      <button data-pulse="pause" aria-label="Pause">II</button>
+      <button data-pulse="cam">CAM</button>
+      <button data-pulse="mute" class="snd" aria-label="Couper ou remettre le son"></button>
+    </div>
+    <div id="tRight">
+      <div class="small">
+        <button data-pulse="drs">DRS</button>
+        <button id="tBoost">ERS</button>
+        <button data-pulse="box">BOX</button>
+      </div>
+      <div class="pedals">
+        <div class="col"><button data-pulse="down" class="paddle" aria-label="Rapport inférieur">−</button><button id="tBrake" class="pedal brake">FREIN</button></div>
+        <div class="col"><button data-pulse="up" class="paddle" aria-label="Rapport supérieur">+</button><button id="tGas" class="pedal gas">GAZ</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu -->
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <div class="head"><h1>APEX<small>Grand Prix</small></h1><button id="muteBtn" class="snd" aria-label="Couper ou remettre le son"></button></div>
+      <div id="tabs" class="seg"></div>
+      <div id="menuBody"></div>
+      <p class="keys" id="keys">
+        <b>Flèches</b> ou <b>ZQSD</b> piloter · <b>Espace</b> DRS · <b>F</b> ERS (maintenir) · <b>X</b> demander l'arrêt · <b>C</b> caméra<br>
+        <b>1 2 3</b> pneus du prochain arrêt · <b>R</b> remise en piste · <b>Maj / Ctrl</b> rapports · <b>Échap</b> pause · <b>M</b> son · <b>V</b> rétroviseur<br>
+        Manette : gâchettes, stick gauche, A pour le DRS, X pour l'ERS.
+      </p>
+      <p class="credit">Tracés réels : bacinger/f1-circuits (MIT). Écuries et pilotes fictifs.</p>
+    </div>
+  </div>
+
+  <div id="loading" class="overlay" hidden><div class="panel small"><h2>Chargement du circuit…</h2></div></div>
+
+  <div id="pause" class="overlay" hidden>
+    <div class="panel small">
+      <h2>Pause</h2>
+      <button id="resume" class="primary">Reprendre</button>
+      <button id="endQuali" hidden>Terminer la séance</button>
+      <button id="retire" class="danger" hidden>Abandonner la course</button>
+      <button id="restart">Recommencer</button>
+      <div class="pauseopts">
+        <button id="pSound" class="switch" role="switch"><i></i><span>Son</span><small></small></button>
+        <button id="pGear" class="switch" role="switch"><i></i><span>Boîte auto</span><small></small></button>
+        <button id="pTc" class="switch" role="switch"><i></i><span>Antipatinage</span><small></small></button>
+        <button id="pMirror" class="switch" role="switch"><i></i><span>Rétroviseur</span><small></small></button>
+      </div>
+      <button id="quit">Retour au menu</button>
+    </div>
+  </div>
+
+  <div id="results" class="overlay" hidden>
+    <div class="panel wide">
+      <h2 id="rtitle">Classement</h2>
+      <p id="rsub" class="sub"></p>
+      <div id="rtable"></div>
+      <div class="btns">
+        <button id="rnext" class="primary">Continuer</button>
+        <button id="rback">Retour au menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
