@@ -7,7 +7,7 @@ import { SURF } from './track.js';
 import { computeProfile } from './line.js';
 import { createCar, stepCar, steerLimit, TYRE_T0 } from './physics.js';
 import { stepAI, refreshProfile, startCompound } from './ai.js';
-import { brakeRoom, lineSteer, targetSpeed } from './autopilot.js';
+import { brakeRoom, laneSteer, targetSpeed } from './autopilot.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const MARK = 50;          // un repère de chronométrage tous les 50 m
@@ -476,8 +476,11 @@ export function updateRace(R, dt, inp) {
       ctl = { ...inp };
       if (P.steerAssist && c.speed > 8) {
         // la voiture est attirée vers la trajectoire ; le pilote garde la main
-        const auto = lineSteer(R);
-        ctl.steer = clamp(inp.steer + auto * (1 - 0.6 * Math.abs(inp.steer)), -1, 1);
+        // dès que le pilote braque, l'aide s'efface : elle ne lutte jamais contre lui
+        // après un coup de volant, elle repart de la voie choisie et rejoint la trajectoire en douceur
+        P.freeT = Math.abs(inp.steer) > 0.05 ? 0 : (P.freeT || 0) + dt;
+        const auto = laneSteer(R, Math.min(1, P.freeT / 1.5));
+        ctl.steer = clamp(inp.steer + auto * Math.max(0, 1 - 2.5 * Math.abs(inp.steer)), -1, 1);
         ctl.analog = true;
       }
       if (P.brakeAssist) {

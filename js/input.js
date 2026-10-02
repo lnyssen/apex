@@ -27,6 +27,14 @@ export function createInput() {
   window.addEventListener('blur', () => down.clear());
   const any = (...codes) => codes.some(c => down.has(c));
 
+  // --- pas de zoom : iOS ignore « user-scalable=no » et prend deux pouces (volant + pédale) pour un pincement
+  const noZoom = e => e.preventDefault();
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, noZoom, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+  document.addEventListener('dblclick', noZoom, { passive: false });
+  let lastTap = 0; // double tape rapide = zoom sur iOS
+  document.addEventListener('touchend', e => { const t = e.timeStamp; if (t - lastTap < 320 && !e.target.closest('input, select, textarea')) e.preventDefault(); lastTap = t; }, { passive: false });
+
   // --- tactile
   const touch = { steer: 0, gas: false, brake: false, boost: false, active: false, mode: 'glisser', tilt: null, tilt0: 0 };
   const root = document.getElementById('touch');

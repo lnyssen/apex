@@ -27,6 +27,24 @@ export function lineSteer(R) {
   return clamp(delta / steerLimit(v, COMPOUNDS[c.compound].mu, CAR.mass + c.fuel), -1, 1);
 }
 
+// Aide à la direction du joueur : suit la forme du circuit en gardant la voie où se trouve la voiture
+// (avec seulement une légère attirance vers la trajectoire idéale). Le pilote choisit sa position,
+// l'aide ne le tire plus d'un côté à l'autre de la piste.
+export function laneSteer(R, pull = 0.2) {
+  const T = R.T, P = R.player, c = P.phys;
+  const v = c.speed, Ld = 6 + 0.17 * v, s = P.s + Ld - CAR.b, i = T.idx(s);
+  const edge = T.hw - 1.2;
+  const d = clamp(P.d + (R.line.off[i] - P.d) * pull, -edge, edge);
+  const p = T.posAt(s, d);
+  const rx = c.x - Math.cos(c.psi) * CAR.b, rz = c.z - Math.sin(c.psi) * CAR.b;
+  const dx = p.x - rx, dz = p.z - rz;
+  let ang = Math.atan2(dz, dx) - c.psi;
+  while (ang > Math.PI) ang -= 2 * Math.PI;
+  while (ang < -Math.PI) ang += 2 * Math.PI;
+  const delta = Math.atan(2 * CAR.L * Math.sin(ang) / Math.hypot(dx, dz));
+  return clamp(delta / steerLimit(v, COMPOUNDS[c.compound].mu, CAR.mass + c.fuel), -1, 1);
+}
+
 // Vitesse visée : profil un peu plus loin devant, réduite si la voiture s'écarte de la trajectoire
 export function targetSpeed(R, prof, factor) {
   const T = R.T, P = R.player, v = P.phys.speed;
