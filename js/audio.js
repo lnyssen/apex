@@ -1,4 +1,4 @@
-// Moteur : enregistrement réel d'une F1 (« F1 One », SoundReality, Pixabay, licence libre) mis en boucle
+// Moteur : Renault F1 V8 de 2009 (« BCR F1 Car 19 », LG, freesound.org, CC BY 4.0) mis en boucle
 // dans sounds/moteur.wav ; le reste est synthétisé. Sons synthétisés : V6 turbo, turbo, pétarades, adversaires, pneus, vent, vibreurs, chocs,
 // bips des feux, pistolets des stands. Aucun fichier audio.
 
@@ -46,8 +46,8 @@ export function createAudio() {
   registerProcessor('apex-engine', Engine);`;
   let workletReady = null;
   let engineBuf = null;
-  // La boucle a été stabilisée à 479 Hz d'allumage (Doppler retiré) : pour un V6, allumage = tr/min / 20
-  const SAMPLE_HZ = 479;
+  // Boucle de 4,2 s (tools/make-loop.mjs), hauteur stabilisée à 650 Hz : on la fait correspondre à 11 000 tr/min
+  const SAMPLE_RPM = 11000;
 
   function engineVoice(gainMax) {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 35;
@@ -73,7 +73,7 @@ export function createAudio() {
         if (node) { node.parameters.get('freq').setTargetAtTime(f, t, 0.025); node.parameters.get('load').setTargetAtTime(load, t, 0.05); }
         if (osc) osc.frequency.setTargetAtTime(f * 3, t, 0.025);
         if (smp) {
-          smp.playbackRate.setTargetAtTime(Math.max(0.3, rpm / 20 / SAMPLE_HZ), t, 0.03);
+          smp.playbackRate.setTargetAtTime(Math.max(0.45, rpm / SAMPLE_RPM), t, 0.03);
           // pied levé : plus étouffé ; pleins gaz : son ouvert
           lp.frequency.setTargetAtTime(1500 + load * 5500, t, 0.06);
         } else lp.frequency.setTargetAtTime(Math.min(1800, 350 + f * 10 + load * 400), t, 0.05);

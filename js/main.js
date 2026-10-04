@@ -364,7 +364,7 @@ function showResults() {
 
 $('resume').onclick = () => setPaused(false);
 $('retire').onclick = () => { setPaused(false); R.player.dnf = true; R.events.push({ type: 'msg', text: 'Abandon', kind: 'bad' }); };
-// réglages rapides dans la pause : son, boîte, antipatinage
+// réglages rapides dans la pause : son, boîte, rétroviseur et toutes les aides
 function syncPause() {
   const c = R?.player.phys;
   const setSw = (id, on, txt) => { const b = $(id); b.setAttribute('aria-checked', String(on)); b.querySelector('small').textContent = txt; };
@@ -373,10 +373,16 @@ function syncPause() {
     setSw('pGear', c.auto, c.auto ? 'Automatique' : 'Manuelle : − et +');
     setSw('pTc', c.tc, c.tc ? 'Activé' : 'Coupé');
     setSw('pMirror', opts.mirror, opts.mirror ? 'Affiché' : 'Masqué');
+    setSw('pAbs', c.abs, c.abs ? 'Activé' : 'Coupé');
+    setSw('pBrake', R.player.brakeAssist, R.player.brakeAssist ? 'Activée' : 'Coupée');
+    setSw('pSteer', R.player.steerAssist, R.player.steerAssist ? 'Activée' : 'Coupée');
   }
 }
 $('pSound').onclick = () => toggleSound();
 $('pGear').onclick = () => { const c = R.player.phys; c.auto = !c.auto; opts.auto = c.auto; saveOpts(); syncPause(); };
+$('pAbs').onclick = () => { const c = R.player.phys; c.abs = !c.abs; opts.abs = c.abs; saveOpts(); syncPause(); };
+$('pBrake').onclick = () => { const P = R.player; P.brakeAssist = !P.brakeAssist; opts.brakeAssist = P.brakeAssist; saveOpts(); syncPause(); };
+$('pSteer').onclick = () => { const P = R.player; P.steerAssist = !P.steerAssist; opts.steerAssist = P.steerAssist; saveOpts(); syncPause(); };
 $('pMirror').onclick = () => { mirror.toggle(); syncPause(); };
 $('pTc').onclick = () => { const c = R.player.phys; c.tc = !c.tc; opts.tc = c.tc; saveOpts(); syncPause(); };
 $('restart').onclick = () => { setPaused(false); if (kind === 'saison') startSeasonSession(R.mode); else startQuick(); };
