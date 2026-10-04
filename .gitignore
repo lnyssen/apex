@@ -2,4 +2,5 @@
 .vercel
 node_modules
 *.wav
+!sounds/*.wav
 .env*
