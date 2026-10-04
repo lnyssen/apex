@@ -1,4 +1,5 @@
-// Sons synthétisés : V6 turbo, turbo, pétarades, adversaires, pneus, vent, vibreurs, chocs,
+// Moteur : enregistrement réel d'une F1 (« F1 One », SoundReality, Pixabay, licence libre) mis en boucle
+// dans sounds/moteur.wav ; le reste est synthétisé. Sons synthétisés : V6 turbo, turbo, pétarades, adversaires, pneus, vent, vibreurs, chocs,
 // bips des feux, pistolets des stands. Aucun fichier audio.
 
 export function createAudio() {
@@ -44,6 +45,9 @@ export function createAudio() {
   }
   registerProcessor('apex-engine', Engine);`;
   let workletReady = null;
+  let engineBuf = null;
+  // La boucle a été stabilisée à 479 Hz d'allumage (Doppler retiré) : pour un V6, allumage = tr/min / 20
+  const SAMPLE_HZ = 479;
 
   function engineVoice(gainMax) {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 35;
@@ -54,9 +58,12 @@ export function createAudio() {
     hp.connect(body); body.connect(lp); lp.connect(out);
     const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     if (pan) { out.connect(pan); pan.connect(master); } else out.connect(master);
-    let node = null, osc = null;
-    workletReady.then(ok => {
-      if (ok) { node = new AudioWorkletNode(ctx, 'apex-engine'); node.connect(hp); }
+    let node = null, osc = null, smp = null;
+    Promise.all([workletReady, engineBuf]).then(([ok, buf]) => {
+      if (buf) { // son enregistré, lu en boucle à une vitesse qui suit le régime
+        smp = ctx.createBufferSource(); smp.buffer = buf; smp.loop = true;
+        smp.playbackRate.value = 0.6; smp.connect(hp); smp.start(0, Math.random() * buf.duration);
+      } else if (ok) { node = new AudioWorkletNode(ctx, 'apex-engine'); node.connect(hp); }
       else { osc = ctx.createOscillator(); osc.type = 'triangle'; osc.connect(hp); osc.start(); } // navigateur sans AudioWorklet
     });
     return {
@@ -65,7 +72,11 @@ export function createAudio() {
         const f = rpm / 120; // cycle complet : un allumage de chaque cylindre
         if (node) { node.parameters.get('freq').setTargetAtTime(f, t, 0.025); node.parameters.get('load').setTargetAtTime(load, t, 0.05); }
         if (osc) osc.frequency.setTargetAtTime(f * 3, t, 0.025);
-        lp.frequency.setTargetAtTime(Math.min(1800, 350 + f * 10 + load * 400), t, 0.05);
+        if (smp) {
+          smp.playbackRate.setTargetAtTime(Math.max(0.3, rpm / 20 / SAMPLE_HZ), t, 0.03);
+          // pied levé : plus étouffé ; pleins gaz : son ouvert
+          lp.frequency.setTargetAtTime(1500 + load * 5500, t, 0.06);
+        } else lp.frequency.setTargetAtTime(Math.min(1800, 350 + f * 10 + load * 400), t, 0.05);
         out.gain.setTargetAtTime(g, t, 0.05);
       },
     };
@@ -90,7 +101,7 @@ export function createAudio() {
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.45;
       const comp = ctx.createDynamicsCompressor();
-      const soft = ctx.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 2500; soft.gain.value = -10;
+      const soft = ctx.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 2500; soft.gain.value = -6;
       master.connect(soft); soft.connect(comp); comp.connect(ctx.destination);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -99,6 +110,10 @@ export function createAudio() {
       workletReady = ctx.audioWorklet
         ? ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))).then(() => true, () => false)
         : Promise.resolve(false);
+      engineBuf = fetch(new URL('../sounds/moteur.wav', import.meta.url))
+        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+        .then(b => new Promise((ok, ko) => ctx.decodeAudioData(b, ok, ko)))
+        .catch(() => null); // sans le fichier : moteur synthétisé
       eng = engineVoice(0.3);
       others = [engineVoice(0.12), engineVoice(0.12)];
 
