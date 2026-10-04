@@ -610,7 +610,7 @@ function frame(now) {
       audio.update({
         rpm: c.rpm, throttle: c.throttle, speed: c.speed, slip: c.lock || c.spin ? 2 : c.slip, shift: c.shiftT,
         rough: P.surf === SURF.KERB ? 0.55 : P.surf === SURF.GRASS || P.surf === SURF.GRAVEL ? 1 : 0,
-        active: P.hold <= 0,
+        active: P.hold <= 0, harvest: c.brake > 0.1 && c.ers < 1, boost: c.boost,
       }, near);
       if (R.phase === 'fini' && !shown) { finT += dt; if (finT > (R.mode === 'qualif' ? 1.5 : 3.5)) showResults(); }
     }

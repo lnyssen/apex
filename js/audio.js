@@ -4,7 +4,7 @@
 
 export function createAudio() {
   let ctx = null, master, noiseBuf;
-  let eng, others = [], squeal, squealF, wind, rumble, turbo, turboG;
+  let eng, others = [], squeal, squealF, wind, rumble, turbo, turboG, mguk, mgukG;
   let muted = false, lastThr = 0;
 
   const noise = () => {
@@ -46,8 +46,9 @@ export function createAudio() {
   registerProcessor('apex-engine', Engine);`;
   let workletReady = null;
   let engineBuf = null;
-  // Boucle de 4,2 s (tools/make-loop.mjs), hauteur stabilisée à 650 Hz : on la fait correspondre à 11 000 tr/min
-  const SAMPLE_RPM = 11000;
+  // Boucle de 4,2 s (tools/make-loop.mjs) stabilisée à 650 Hz. Lue comme un V6 2026 (allumage = tr/min / 20) :
+  // 650 Hz ↔ 13 000 tr/min, un peu plus grave que le V8 d'origine
+  const SAMPLE_RPM = 13000;
 
   function engineVoice(gainMax) {
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 35;
@@ -120,6 +121,10 @@ export function createAudio() {
       turbo = ctx.createOscillator(); turbo.type = 'sine';
       turboG = ctx.createGain(); turboG.gain.value = 0;
       turbo.connect(turboG); turboG.connect(master); turbo.start();
+      // moteur électrique (MGU-K) des F1 2026 : gémissement qui suit la vitesse, fort en recharge au freinage
+      mguk = ctx.createOscillator(); mguk.type = 'triangle';
+      mgukG = ctx.createGain(); mgukG.gain.value = 0;
+      mguk.connect(mgukG); mgukG.connect(master); mguk.start();
 
       const n = noise();
       squealF = ctx.createBiquadFilter(); squealF.type = 'bandpass'; squealF.frequency.value = 800; squealF.Q.value = 3;
@@ -146,7 +151,9 @@ export function createAudio() {
       if (on && lastThr > 0.8 && s.throttle < 0.2 && s.rpm > 9500) for (let k = 0; k < 2; k++) setTimeout(() => burst(0.04, 220 + Math.random() * 200, 0.1, 'lowpass'), k * 80 + Math.random() * 60);
       lastThr = s.throttle;
       turbo.frequency.setTargetAtTime(900 + s.rpm * 0.08, t, 0.1);
-      turboG.gain.setTargetAtTime(on * s.throttle * Math.min(1, s.rpm / 11000) * 0.002, t, 0.15);
+      turboG.gain.setTargetAtTime(on * s.throttle * Math.min(1, s.rpm / 11000) * 0.005, t, 0.15);
+      mguk.frequency.setTargetAtTime(300 + s.speed * 13, t, 0.05);
+      mgukG.gain.setTargetAtTime(on * Math.min(1, s.speed / 30) * (s.harvest ? 0.035 : 0.008 + s.throttle * 0.012 + (s.boost ? 0.015 : 0)), t, 0.08);
       const sl = on * Math.max(0, Math.min(1, (s.slip - 1.05) * 1.5));
       squeal.gain.setTargetAtTime(sl * 0.05, t, 0.08);
       squealF.frequency.setTargetAtTime(750 + sl * 350, t, 0.05);
